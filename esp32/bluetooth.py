@@ -1,4 +1,4 @@
-import bluetooth, time
+import bluetooth
 from micropython import const
 
 _CONNECT, _DISCONNECT, _WRITE, _MTU = const(1), const(2), const(3), const(21)
@@ -17,43 +17,22 @@ ble.active(True)
 ((rx_h, tx_h),) = ble.gatts_register_services(((NUS, (RX, TX)),))
 ble.gatts_set_buffer(rx_h, 64)
 
-conn = None
-active = False
-
 def advertise():
     ble.gap_advertise(100_000, ADV)
 
 def irq(event, data):
-    global conn, active
     if event == _CONNECT:
-        conn = data[0]
-        print("connected", conn)
+        print("connected", data[0])
     elif event == _DISCONNECT:
-        conn, active = None, False
         print("disconnected")
         advertise()
     elif event == _MTU:
         print("mtu", data[1])
     elif event == _WRITE:
-        conn_h, attr = data
+        conn, attr = data
         if attr == rx_h:
-            cmd = ble.gatts_read(rx_h)
-            print("received:", cmd)
-            if cmd == b"S":
-                active = True
-            elif cmd == b"X":
-                active = False
+            print("received:", ble.gatts_read(rx_h))
 
 ble.irq(irq)
 advertise()
 print("advertising")
-
-counter = 0
-while True:
-    if conn is not None and active:
-        counter += 1
-        try:
-            ble.gatts_notify(conn, tx_h, "count %d" % counter)
-        except OSError:
-            pass                      # disconnected mid-send
-    time.sleep_ms(1000)

@@ -12,18 +12,22 @@ NUS = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
 RX = (bluetooth.UUID("6E400002-B5A3-F393-E0A9-E50E24DCCA9E"), bluetooth.FLAG_WRITE | bluetooth.FLAG_WRITE_NO_RESPONSE)
 TX = (bluetooth.UUID("6E400003-B5A3-F393-E0A9-E50E24DCCA9E"), bluetooth.FLAG_NOTIFY)
 
+NAME = b"SkiSensor"
+ADV = bytes((2, 0x01, 0x06, len(NAME) + 1, 0x09)) + NAME
+
+# bytes we send from ESP to iPhone
 FMT = "<I4h3h3h3h"     # same format as in logger.py
 ROW = struct.calcsize(FMT)
-NAME = b'SkiSensor'
-ADV = bytes((2, 0x01, 0x06, len(NAME) + 1, 0x09)) + NAME # 0x01 = flags, 0x06 = bluetooth discoverable, 0x09 = complete name
 
-conn, active, mtu = None, False, 23 # 23 is default MTU size for BLE, 247 is max, iPhone typical = 185
-
+# --- Bluetooth ---
 ble = bluetooth.BLE()
 ble.active(True)
 ble.config(mtu=247)     # largest mtu size, but iPhone typically uses 185
-
 ((rx_h, tx_h),) = ble.gatts_register_services(((NUS, (RX, TX)),)) # unpack services, WRITE and NOTIFY
+ble.gatts_set_buffer(rx_h, 64)
+
+conn, active, mtu = None, False, 23 # 23 is default MTU size for BLE, 247 is max, iPhone typical = 185
+
 
 # make skisensor discoverable by advertising it to other devices
 def advertise():
@@ -42,9 +46,10 @@ def irq(event, data):
         print("Disconnected")
         advertise()
     elif event == WRITE: # the phone wrote the value
-        conn, value_handle = data
-        value = ble.gatts_read(value_handle)
-        print("Write:", value)
+        # later extensions (e.g. ACK) can be implemented with this check
+        if data[1] == rx_h:
+            cmd = ble.gatts_read(data[1])
+            print("Write:", cmd)
     elif event == MTU:
         conn, mtu = data # negotiated MTU size for data transfer
         print("MTU:", mtu)

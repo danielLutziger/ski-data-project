@@ -5,7 +5,7 @@ from micropython import const
 from bno055 import BNO055
 
 
-CONNECT, DISCONNECT, WRITE, MTU, NOTIFY = const(1), const(2), const(3), const(4), const(5)
+CONNECT, DISCONNECT, WRITE, MTU = const(1), const(2), const(3), const(21) # EVENT 1 = CONNECT, EVENT 2 = DISCONNECT, EVENT 3 = WRITE, EVENT 21 = MTU
 # Nordic UART Service UUID, 00001 for service, 00002 for RX, 00003 for TX
 # TOOD: swtich to 128-bit UUIDs after testing (then I have own protocol as well)
 NUS = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E") 

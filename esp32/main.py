@@ -32,9 +32,9 @@ def build_notify_obj(imu):
         [round(x * 16) for x in imu.gyro()] +            # 3 values, format: hhh
         [round(x * 16) for x in imu.euler()] +           # 3 values, format: hhh
         [round(x * 16384) for x in imu.quaternion()]     # 4 values, format: hhhh
-    )   # datapoint has 19 values = 19 * 4 bytes (float = 4 bytes) = 76 bytes in size for 1 row
+    )   # datapoint has 19 values = 19 * 4 bytes (float = 4 bytes) = 76 bytes in size for 1 row -> move to int (h) -> 38 bytes
 
-    print(*datapoint)
+    #print(*datapoint)
     # pass 1 big list for the byte format, otherwise it fails, use pointer to have just values
     data = struct.pack(BYTE_FORMAT, *datapoint)
     # print(struct.calcsize(BYTE_FORMAT))

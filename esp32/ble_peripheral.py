@@ -19,13 +19,13 @@ class BLEPeripheral:
         ((self.tx_handle, self.rx_handle),) = self.ble.gatts_register_services((SERVICE,))
         self.ble.gatts_set_buffer(self.rx_handle, 32) # increase buffer size for receiving data
         self.connection = None
-        self.mtu = 23
+        self.mtu = 45 # we have a size of 42 bytes that we send (<I19h)
         
         # x02 = length of flags field, 0x01 = flags type, 0x06 = LE discoverable, 0x09 = complete local name type, name = device name
         self.advertising_bytes = b"\x02\x01\x06" + bytes((len(self.name) + 1, 0x09)) + self.name.encode()
         self.advertise()
 
-    def max_payload(self, data):
+    def max_payload(self):
         return self.mtu - 3
 
     def is_connected(self):
@@ -34,7 +34,8 @@ class BLEPeripheral:
     def send(self, data):
         if not self.is_connected():
             return False
-        if len(data) > self.max_payload(data):
+        if len(data) > self.max_payload():
+            print("Payload too big")
             return False
         try:
             self.ble.gatts_notify(self.connection, self.tx_handle, data)
@@ -44,6 +45,7 @@ class BLEPeripheral:
 
     def irq(self, event, data):
         if event == CONNECT:
+            # on connection request time from device
             self.connection = data[0]
             print("Connected")
         elif event == DISCONNECT:
@@ -58,8 +60,6 @@ class BLEPeripheral:
                 # callback function for received data
                 if self.on_rx:
                     self.on_rx(cmd)
-                print("Write:", cmd)
-            print("Write:", data)
         elif event == MTU:
             self.mtu = data[1]
             print("MTU:", data)

@@ -14,9 +14,9 @@ enum SkiProtocol {
     static let infoUUID    = CBUUID(string: "c11e3004-28c5-4e60-af17-e3db1ceb992b")
 
     static let namePrefix    = "SkiSensor"
+    static let expectedSensors = 2
     static let formatVersion = 2
     static let headerSize    = 4
-    static let rowSize       = 42
     static let infoSize      = 11
 
     // bytes

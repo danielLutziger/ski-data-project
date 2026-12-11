@@ -8,19 +8,29 @@
 import Foundation
 
 struct SensorInfo {
-    let deviceID: String       // hex, e.g. "30eda05b1e78"
-    let side: String           // "L" / "R"
+    let deviceID: String
+    let side: String
     let firmwareVersion: Int
     let formatVersion: Int
     let hz: Int
 
-    init?(data: Data) { // this might work or not -> we can let it fail
+    // from the 11 INFO bytes (BLE)
+    init?(data: Data) {
         guard data.count >= SkiProtocol.infoSize else { return nil }
         let b = [UInt8](data)
         deviceID = b[0..<6].map { String(format: "%02x", $0) }.joined()
         side = String(UnicodeScalar(b[6]))
         firmwareVersion = Int(b[7])
         formatVersion = Int(b[8])
-        hz = Int(UInt16(b[9]) | UInt16(b[10]) << 8)    // little-endian
+        hz = Int(UInt16(b[9]) | UInt16(b[10]) << 8)
+    }
+
+    // from known values (previews, tests)
+    init(deviceID: String, side: String, firmwareVersion: Int, formatVersion: Int, hz: Int) {
+        self.deviceID = deviceID
+        self.side = side
+        self.firmwareVersion = firmwareVersion
+        self.formatVersion = formatVersion
+        self.hz = hz
     }
 }

@@ -1,13 +1,13 @@
 import time
 import bluetooth
-import machine
 import struct
+import machine
 
-from config import SDA_PIN, SCL_PIN, I2C_ADDR, I2C_FREQ, HZ, ROW_FORMAT, I2C_TIMEOUT, PACKET_HEADER
-from bno055 import BNO055
+from config import HZ, PACKET_HEADER, INFO_FORMAT, SIDE, FIRMWARE_VERSION, FORMAT_VERSION
+from sensor import Sensor, ROW_SIZE
 from ble_peripheral import BLEPeripheral
 
-ROW_SIZE = struct.calcsize(ROW_FORMAT)   # 42 bytes: I + 19h
+HEADER_SIZE = struct.calcsize(PACKET_HEADER)
 PERIOD_MS = 1000 // HZ
 
 class Session:
@@ -25,34 +25,14 @@ class Session:
         elif op == b"X":
             self.active = False
 
+def device_info():
+    return struct.pack(INFO_FORMAT, machine.unique_id()[:6], SIDE.encode(), FIRMWARE_VERSION, FORMAT_VERSION, HZ)
 
-def build_notify_obj(imu, t_ms):
-
-    datapoint = (
-        # BNO values are scaled by a factor, we scale it back and send integers for smaller payload
-        [round(x * 100) for x in imu.accel()] +          # 3 values, format: hhh
-        [round(x * 100) for x in imu.lin_acc()] +        # 3 values, format: hhh
-        [round(x * 100) for x in imu.gravity()] +        # 3 values, format: hhh
-        [round(x * 16) for x in imu.gyro()] +            # 3 values, format: hhh
-        [round(x * 16) for x in imu.euler()] +           # 3 values, format: hhh
-        [round(x * 16384) for x in imu.quaternion()]     # 4 values, format: hhhh
-    )   # datapoint has 19 values = 19 * 4 bytes (float = 4 bytes) = 76 bytes in size for 1 row -> move to int (h) -> 38 bytes + time = 42 bytes
-
-    #print(*datapoint)
-    # pass 1 big list for the byte format, otherwise it fails, use pointer to have just values
-    data = struct.pack(ROW_FORMAT, t_ms, *datapoint)
-    # print(struct.calcsize(BYTE_FORMAT))
-    return data
-
-if __name__ == "__main__":
-    i2c = machine.SoftI2C(scl=machine.Pin(SCL_PIN), sda=machine.Pin(SDA_PIN), freq=I2C_FREQ, timeout=I2C_TIMEOUT)
-    imu = BNO055(i2c, address=I2C_ADDR)
-
-    while imu.quaternion()[0] == 0:        # wait for sensor fusion
-        time.sleep_ms(10)
-
+def main():
+    sensor = Sensor()
     session = Session()
     ble = BLEPeripheral(ble=bluetooth.BLE(), on_rx=session.handle_command) # with __init__ .advertise() we already start it
+
 
     print("BLE Peripheral started. Advertising as:", ble.name)
 
@@ -60,7 +40,6 @@ if __name__ == "__main__":
     nxt = None
 
     while True:
-        HEADER_SIZE = struct.calcsize(PACKET_HEADER)
         rows_per_packet = (ble.max_payload() - HEADER_SIZE) // ROW_SIZE
 
         if not (session.active and ble.is_connected()) or rows_per_packet == 0:
@@ -73,8 +52,7 @@ if __name__ == "__main__":
             nxt = time.ticks_ms()
 
         
-        t_ms = time.ticks_diff(time.ticks_ms(), session.start)
-        batch.append(build_notify_obj(imu, t_ms))
+        batch.append(sensor.read_row(time.ticks_diff(time.ticks_ms(), session.start)))
 
         if len(batch) >= rows_per_packet:
             ble.send(struct.pack(PACKET_HEADER, session.seq) + b"".join(batch))
@@ -87,7 +65,5 @@ if __name__ == "__main__":
         if delay > 0:
             time.sleep_ms(delay)
     
-
-    
-
-
+if __name__ == "__main__":
+    main()

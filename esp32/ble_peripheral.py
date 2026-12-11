@@ -14,7 +14,7 @@ INFO =        (bluetooth.UUID("e1dc0004-e13a-409a-8d55-af329efd05ca"), bluetooth
 SERVICE = (SERVICE_UUID, (TX, RX, INFO))
 
 class BLEPeripheral:
-    def __init__(self, ble, name=NAME, on_rx=None):
+    def __init__(self, ble, name=NAME, on_rx=None, device_info=b""):
         self.name = name
         self.ble = ble
         self.on_rx = on_rx
@@ -30,7 +30,7 @@ class BLEPeripheral:
         self.advertising_bytes = b"\x02\x01\x06" + bytes((len(self.name) + 1, 0x09)) + self.name.encode()
 
         # set metadata info for package sending
-        self.set_info(struct.pack(INFO_FORMAT, machine.unique_id()[:6], SIDE.encode(), FW_VERSION, FORMAT_VERSION, HZ))
+        self.set_info(device_info)
         self.advertise()
 
     def max_payload(self):

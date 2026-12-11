@@ -1,20 +1,17 @@
 import bluetooth
-import machine
 from micropython import const
-from config import NAME, INFO_FORMAT, SIDE, FW_VERSION, FORMAT_VERSION, HZ
-import struct
 
 CONNECT, DISCONNECT, WRITE, MTU = const(1), const(2), const(3), const(21)
 
-SERVICE_UUID = bluetooth.UUID("e1dc0001-e13a-409a-8d55-af229efd05ca")
-TX =          (bluetooth.UUID("e1dc0002-e13a-409a-8d55-af329efd05c3"), bluetooth.FLAG_NOTIFY)
-RX =          (bluetooth.UUID("e1dc0003-e13a-409a-8d55-af329efd05ca"), bluetooth.FLAG_WRITE | bluetooth.FLAG_WRITE_NO_RESPONSE)
-INFO =        (bluetooth.UUID("e1dc0004-e13a-409a-8d55-af329efd05ca"), bluetooth.FLAG_READ)
+SERVICE_UUID = bluetooth.UUID("c11e3001-28c5-4e60-af17-e3db1ceb992b")
+TX =          (bluetooth.UUID("c11e3003-28c5-4e60-af17-e3db1ceb992b"), bluetooth.FLAG_NOTIFY)
+RX =          (bluetooth.UUID("c11e3002-28c5-4e60-af17-e3db1ceb992b"), bluetooth.FLAG_WRITE | bluetooth.FLAG_WRITE_NO_RESPONSE)
+INFO =        (bluetooth.UUID("c11e3004-28c5-4e60-af17-e3db1ceb992b"), bluetooth.FLAG_READ)
 
 SERVICE = (SERVICE_UUID, (TX, RX, INFO))
 
 class BLEPeripheral:
-    def __init__(self, ble, name=NAME, on_rx=None, device_info=b""):
+    def __init__(self, ble, name="Sensor", on_rx=None, device_info=b""):
         self.name = name
         self.ble = ble
         self.on_rx = on_rx

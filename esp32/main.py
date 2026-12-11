@@ -3,7 +3,7 @@ import bluetooth
 import struct
 import machine
 
-from config import HZ, PACKET_HEADER, INFO_FORMAT, SIDE, FIRMWARE_VERSION, FORMAT_VERSION
+from config import HZ, PACKET_HEADER, INFO_FORMAT, SIDE, FIRMWARE_VERSION, FORMAT_VERSION, NAME
 from sensor import Sensor, ROW_SIZE
 from ble_peripheral import BLEPeripheral
 
@@ -31,7 +31,7 @@ def device_info():
 def main():
     sensor = Sensor()
     session = Session()
-    ble = BLEPeripheral(ble=bluetooth.BLE(), on_rx=session.handle_command) # with __init__ .advertise() we already start it
+    ble = BLEPeripheral(ble=bluetooth.BLE(), name=NAME, on_rx=session.handle_command, device_info=device_info()) # with __init__ .advertise() we already start it
 
 
     print("BLE Peripheral started. Advertising as:", ble.name)

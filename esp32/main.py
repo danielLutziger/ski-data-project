@@ -38,7 +38,8 @@ def main():
 
     batch = []
     nxt = None
-
+    errors = 0
+    
     while True:
         rows_per_packet = (ble.max_payload() - HEADER_SIZE) // ROW_SIZE
 
@@ -52,12 +53,17 @@ def main():
             nxt = time.ticks_ms()
 
         
-        batch.append(sensor.read_row(time.ticks_diff(time.ticks_ms(), session.start)))
-
-        if len(batch) >= rows_per_packet:
-            ble.send(struct.pack(PACKET_HEADER, session.seq) + b"".join(batch))
-            session.seq += 1
-            batch = []
+        try:
+            row = sensor.read_row(time.ticks_diff(time.ticks_ms(), session.start))
+        except OSError:
+            errors += 1          # skip this sample, keep the schedule
+        else:
+            batch.append(row)
+            errors = 0
+            if len(batch) >= rows_per_packet:
+                ble.send(struct.pack(PACKET_HEADER, session.seq) + b"".join(batch))
+                session.seq += 1
+                batch = []
 
         nxt = time.ticks_add(nxt, PERIOD_MS)
         delay = time.ticks_diff(nxt, time.ticks_ms())

@@ -1,0 +1,31 @@
+//
+//  SkiProtocol.swift
+//  SkiRecorder
+//
+//  Created by Daniel Lutziger on 11.12.2026.
+//
+
+import CoreBluetooth
+
+enum SkiProtocol {
+    static let serviceUUID = CBUUID(string: "c11e3001-28c5-4e60-af17-e3db1ceb992b")
+    static let rxUUID      = CBUUID(string: "c11e3002-28c5-4e60-af17-e3db1ceb992b")
+    static let txUUID      = CBUUID(string: "c11e3003-28c5-4e60-af17-e3db1ceb992b")
+    static let infoUUID    = CBUUID(string: "c11e3004-28c5-4e60-af17-e3db1ceb992b")
+
+    static let namePrefix    = "SkiSensor"
+    static let formatVersion = 2
+    static let headerSize    = 4
+    static let rowSize       = 42
+    static let infoSize      = 11
+
+    // bytes
+    static let rowSize    = 42        // 4 (UInt32) + 19 x 2 (Int16) - to be extended
+    static let scaleAcc   = 100.0     // accel, lin_acc, gravity
+    static let scaleGyro  = 16.0
+    static let scaleEuler = 16.0
+    static let scaleQuat  = 16384.0
+
+    static let cmdStart = Data("S".utf8)
+    static let cmdStop  = Data("X".utf8)
+}

@@ -1,0 +1,3 @@
+SIDE = "R"
+SDA_PIN = 4
+SCL_PIN = 3

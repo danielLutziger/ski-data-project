@@ -22,7 +22,7 @@ from bno055 import *
 # i2c = machine.I2C(1, scl=machine.Pin(21), sda=machine.Pin(23))
 #imu = BNO055(i2c)
 
-i2c = machine.SoftI2C(sda=machine.Pin(5), scl=machine.Pin(6), freq=100_000, timeout=100_000)
+i2c = machine.SoftI2C(sda=machine.Pin(3), scl=machine.Pin(4), freq=100_000, timeout=100_000)
 imu = BNO055(i2c, address=0x29)
 
 calibrated = False

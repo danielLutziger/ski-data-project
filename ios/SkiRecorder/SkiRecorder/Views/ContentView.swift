@@ -15,6 +15,14 @@ struct ContentView: View {
         
         ScrollView {
             VStack(spacing: 12) {
+                if ble.isScanning {
+                    HStack { ProgressView(); Text("Searching…") }
+                        .foregroundStyle(.secondary)
+                } else if ble.sensors.isEmpty {
+                    Text("No sensors found – pull down to search")
+                        .foregroundStyle(.secondary)
+                }
+
                 ForEach(ble.sensors) { sensor in
                     let link = ble.links[sensor.id]
 
@@ -38,6 +46,10 @@ struct ContentView: View {
                 .padding(.top, 8)
             }
             .padding()
+        }
+        .refreshable {
+            ble.startScan()
+            try? await Task.sleep(for: .seconds(1.5))
         }
                 
         VStack(spacing: 20) {

@@ -16,6 +16,9 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     private(set) var links: [UUID: SensorLink] = [:] // connected, rx, tx
     
     
+    var isScanning = false
+    private var scanStopItem: DispatchWorkItem?
+    
     override init() {
         super.init()
         centralManager = CBCentralManager(delegate: self, queue: nil)
@@ -152,5 +155,28 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     func state(for id: UUID) -> LinkState {
         guard let link = links[id] else { return .disconnected }
         return link.isReady ? .connected : .connecting
+    }
+    
+    func startScan(for seconds: Double = 10) {
+        // only scan for 10 seconds since we do not want to train battery
+        guard centralManager.state == .poweredOn else { return }
+
+        // forget sensors that aren't connected, so they're found fresh (with current signal strength)
+        sensors.removeAll { links[$0.id] == nil }
+        peripheralsByID = peripheralsByID.filter { links[$0.key] != nil }
+
+        centralManager.scanForPeripherals(withServices: nil)
+        isScanning = true
+
+        scanStopItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in self?.stopScan() }
+        scanStopItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: item)
+    }
+
+    func stopScan() {
+        scanStopItem?.cancel()
+        centralManager.stopScan()
+        isScanning = false
     }
 }

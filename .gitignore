@@ -210,3 +210,8 @@ __marimo__/
 
 # esp32 io
 os
+
+#xcode
+xcuserdata/
+*.xcuserstate
+.DS_Store

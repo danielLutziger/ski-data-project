@@ -14,3 +14,8 @@ struct SensorRow {
     let euler: [Double]      // °
     let quat: [Double]       // w, x, y, z
 }
+extension SensorRow {
+    var linAccMagnitude: Double {
+        linAcc.map { $0 * $0 }.reduce(0, +).squareRoot()
+    }
+}

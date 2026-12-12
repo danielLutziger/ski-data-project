@@ -5,3 +5,75 @@
 //  Created by Daniel Lutziger on 11.12.2026.
 //
 
+import Foundation
+import Observation
+
+@Observable
+final class Recorder {
+    private(set) var sessionURL: URL?
+    private(set) var runNumber = 0
+    private var handles: [UUID: FileHandle] = [:]
+
+    static var sessionsRoot: URL {
+        URL.documentsDirectory.appending(path: "sessions")
+    }
+
+
+    func startRun(for links: [UUID: SensorLink]) {
+        let session = sessionURL ?? makeSession()
+        runNumber += 1
+        let startMs = UInt64(Date().timeIntervalSince1970 * 1000)
+
+        for (id, link) in links {
+            let side = link.info?.side ?? "X"
+            let name = String(format: "run_%03d_%@.bin", runNumber, side)
+            let url = session.appending(path: "raw/\(name)")
+
+            FileManager.default.createFile(atPath: url.path(), contents: header(info: link.infoBytes, startMs: startMs))
+            handles[id] = try? FileHandle(forWritingTo: url)
+            handles[id]?.seekToEndOfFile()
+        }
+    }
+
+    func append(_ packet: Data, from id: UUID) {
+        guard let handle = handles[id] else { return }
+        var record = Data()
+        record.appendLE(UInt16(packet.count))
+        record.appendLE(UInt64(Date().timeIntervalSince1970 * 1000))
+        record.append(packet)
+        handle.write(record)
+    }
+
+    func stopRun() {
+        handles.values.forEach { try? $0.close() }
+        handles = [:]
+    }
+
+
+    private func makeSession() -> URL {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd_HH-mm"
+        let url = Self.sessionsRoot.appending(path: f.string(from: Date()))
+        for sub in ["raw", "metadata", "gps"] {
+            try? FileManager.default.createDirectory(at: url.appending(path: sub),
+                                                     withIntermediateDirectories: true)
+        }
+        sessionURL = url
+        runNumber = 0
+        return url
+    }
+
+    private func header(info: Data?, startMs: UInt64) -> Data {
+        var d = Data("SKIR".utf8)
+        d.append(1)                                              // file_version
+        d.append(info ?? Data(count: SkiProtocol.infoSize))      // 11 bytes, zeros if unknown
+        d.appendLE(startMs)
+        return d
+    }
+}
+
+extension Data {
+    mutating func appendLE<T: FixedWidthInteger>(_ value: T) {
+        Swift.withUnsafeBytes(of: value.littleEndian) { append(contentsOf: $0) }
+    }
+}

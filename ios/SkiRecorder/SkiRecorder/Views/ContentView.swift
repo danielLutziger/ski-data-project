@@ -31,6 +31,7 @@ struct ContentView: View {
                     SensorCard(sensor: sensor,
                                state: ble.state(for: sensor.id),
                                info: link?.info,
+                               lastRow: link?.lastRow,
                                rowCount: link?.rowCount ?? 0,
                                lostPackets: link?.lostPackets ?? 0)
                         .contentShape(RoundedRectangle(cornerRadius: 12))

@@ -20,6 +20,8 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     var isScanning = false
     private var scanStopItem: DispatchWorkItem?
     
+    let recorder = Recorder()
+    
     override init() {
         super.init()
         centralManager = CBCentralManager(delegate: self, queue: nil)
@@ -40,7 +42,7 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         if central.state == .poweredOn {
-            centralManager.scanForPeripherals(withServices: nil, options: nil)
+            startScan()
         } else {
             print("Bluetooth is not available or not turned on.")
         }
@@ -83,6 +85,7 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         switch characteristic.uuid {
             case SkiProtocol.infoUUID:
                 link.info = SensorInfo(data: data)
+                link.infoBytes = data
                 if let info = link.info, info.formatVersion != SkiProtocol.formatVersion {
                     print("⚠️ format mismatch:", info.formatVersion)
                 }
@@ -95,6 +98,7 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
                 link.lastSeq = packet.seq
                 link.rowCount += packet.rows.count
                 link.lastRow = packet.rows.last
+                recorder.append(data, from: peripheral.identifier)
 
             default:
                 break
@@ -105,7 +109,7 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         guard links[id] == nil, let p = peripheralsByID[id] else { return } // not already connected/connecting, and actually found
         links[id] = SensorLink(peripheral: p)
         if links.count >= SkiProtocol.expectedSensors {
-            centralManager.stopScan()
+            stopScan()
         }
         centralManager.connect(p, options: nil)
     }
@@ -126,13 +130,11 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         print("failed to connect: ", peripheral.identifier)
         print("error message: ", error?.localizedDescription ?? "unknown")
         links[peripheral.identifier] = nil
-        centralManager.scanForPeripherals(withServices: nil) // restart looking
     }
     
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         print("Disconnected: ", error?.localizedDescription ?? "on purpose")
         links[peripheral.identifier] = nil
-        centralManager.scanForPeripherals(withServices: nil)
     }
     
     func send(_ data: Data, to link: SensorLink) {
@@ -141,7 +143,9 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     }
 
     func startRun() {
-        for link in links.values {
+        let ready = links.filter { $0.value.isReady }
+        recorder.startRun(for: ready)
+        for link in ready.values {
             link.lastSeq = nil
             link.lostPackets = 0
             link.rowCount = 0
@@ -149,7 +153,10 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         }
     }
     
-    func stopRun()  { links.values.forEach { send(SkiProtocol.cmdStop,  to: $0) } }
+    func stopRun() {
+        links.values.forEach { send(SkiProtocol.cmdStop, to: $0) }
+        recorder.stopRun()
+    }
 
     var isConnected: Bool { links.values.contains { $0.isReady } }
     

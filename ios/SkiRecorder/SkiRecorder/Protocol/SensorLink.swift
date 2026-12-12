@@ -17,6 +17,7 @@ final class SensorLink {
     var lastRow: SensorRow?
     var lastSeq: UInt32?
     var lostPackets = 0
+    var infoBytes: Data?
 
     init(peripheral: CBPeripheral) { self.peripheral = peripheral }
 

@@ -10,6 +10,7 @@ struct SensorCard: View {
     let sensor: DiscoveredSensor
     let state: LinkState
     let info: SensorInfo?
+    let lastRow: SensorRow?
     let rowCount: Int
     let lostPackets: Int
 
@@ -28,7 +29,14 @@ struct SensorCard: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-
+                
+                if state == .connected, let row = lastRow {
+                    Text(String(format: "roll %.1f° · pitch %.1f° · |a| %.1f",
+                                row.euler[1], row.euler[2],
+                                (row.linAcc.map { $0 * $0 }.reduce(0, +)).squareRoot()))
+                        .font(.caption.monospacedDigit())
+                }
+                
                 if state == .connected {
                     Text("\(rowCount) rows · \(lostPackets) lost")
                         .font(.caption)
@@ -63,6 +71,7 @@ struct SensorCard: View {
             state: .connected,
             info: SensorInfo(deviceID: "30eda05b1e78", side: "L",
                              firmwareVersion: 2, formatVersion: 2, hz: 50),
+            lastRow: nil,
             rowCount: 1520,
             lostPackets: 0)
 
@@ -70,6 +79,7 @@ struct SensorCard: View {
             sensor: .init(id: UUID(), name: "SkiSensor-R", rssi: -71),
             state: .connecting,
             info: nil,
+            lastRow: nil,
             rowCount: 0,
             lostPackets: 0)
 
@@ -77,6 +87,7 @@ struct SensorCard: View {
             sensor: .init(id: UUID(), name: "SkiSensor-R", rssi: -80),
             state: .disconnected,
             info: nil,
+            lastRow: nil,
             rowCount: 0,
             lostPackets: 3)
     }

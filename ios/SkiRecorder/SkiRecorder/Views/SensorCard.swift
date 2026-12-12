@@ -33,7 +33,7 @@ struct SensorCard: View {
                 if state == .connected, let row = lastRow {
                     Text(String(format: "roll %.1f° · pitch %.1f° · |a| %.1f",
                                 row.euler[1], row.euler[2],
-                                (row.linAcc.map { $0 * $0 }.reduce(0, +)).squareRoot()))
+                                row.linAccMagnitude))
                         .font(.caption.monospacedDigit())
                 }
                 
@@ -50,9 +50,10 @@ struct SensorCard: View {
                 .fill(dotColor)
                 .frame(width: 12, height: 12)
         }
-        .padding()
-        .background(Color(.secondarySystemBackground),
-                    in: RoundedRectangle(cornerRadius: 12))
+        .card()
+        //.padding()
+        //.background(Color(.secondarySystemBackground),
+        //            in: RoundedRectangle(cornerRadius: 12))
     }
 
     private var dotColor: Color {

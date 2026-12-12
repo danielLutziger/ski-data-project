@@ -17,7 +17,9 @@ struct ContentView: View {
         
         NavigationStack {
             ScrollView {
-                VStack(spacing: 12) {
+                // Sensors
+                VStack(spacing: 28) {
+                    GroupHeader("Sensors")
                     if ble.isScanning {
                         HStack { ProgressView(); Text("Searching…") }
                             .foregroundStyle(.secondary)
@@ -25,16 +27,16 @@ struct ContentView: View {
                         Text("No sensors found – pull down to search")
                             .foregroundStyle(.secondary)
                     }
-
-                    ForEach(ble.sensors) { sensor in
-                        let link = ble.links[sensor.id]
-
-                        SensorCard(sensor: sensor,
-                                   state: ble.state(for: sensor.id),
-                                   info: link?.info,
-                                   lastRow: link?.lastRow,
-                                   rowCount: link?.rowCount ?? 0,
-                                   lostPackets: link?.lostPackets ?? 0)
+                    VStack(spacing: 8) {
+                        ForEach(ble.sensors) { sensor in
+                            let link = ble.links[sensor.id]
+                            
+                            SensorCard(sensor: sensor,
+                                       state: ble.state(for: sensor.id),
+                                       info: link?.info,
+                                       lastRow: link?.lastRow,
+                                       rowCount: link?.rowCount ?? 0,
+                                       lostPackets: link?.lostPackets ?? 0)
                             .contentShape(RoundedRectangle(cornerRadius: 12))
                             .onTapGesture {
                                 tapCount += 1
@@ -44,38 +46,44 @@ struct ContentView: View {
                                 pressCount += 1
                                 ble.disconnect(sensor.id)
                             }
+                        }
                     }
 
-                    HStack(spacing: 12) {
-                        Button("Start run") { ble.startRun() }
-                            .buttonStyle(.borderedProminent)
-                        Button("Stop run") {
-                            ble.stopRun()
-                            showLabels = true
+                    VStack(spacing: 12) {
+                        GroupHeader("Run")
+                        HStack(spacing: 12) {
+                            RunButton(title: "Start", icon: "play.fill") {
+                                ble.startRun()
+                            }
+                            RunButton(title: "Stop", icon: "stop.fill") {
+                                ble.stopRun()
+                                showLabels = true
+                            }
                         }
-                        .buttonStyle(.bordered)
+                        .disabled(!ble.isConnected)
+                        .opacity(ble.isConnected ? 1 : 0.4)
                     }
-                    .disabled(!ble.isConnected)
-                    .padding(.top, 8)
                     
-                    NavigationLink {
-                         DataPreviewView()
-                     } label: {
-                         HStack {
-                             Image(systemName: "doc.text.magnifyingglass")
-                             Text("Latest session")
-                             Spacer()
-                             Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                         }
-                         .padding()
-                         .background(Color(.secondarySystemBackground),
-                                     in: RoundedRectangle(cornerRadius: 12))
-                     }
-                     .buttonStyle(.plain)
+                    VStack(spacing: 12) {
+                        GroupHeader("Data")
+                        NavigationLink {
+                            DataPreviewView()
+                        } label: {
+                            HStack {
+                                Image(systemName: "doc.text.magnifyingglass")
+                                Text("Latest session")
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                            }
+                            .card()
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 .padding()
             }
             .navigationTitle("SkiRecorder")
+            .toolbar(.hidden, for: .navigationBar)
             .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
             .sensoryFeedback(.impact(weight: .heavy), trigger: pressCount)
             .sensoryFeedback(.success, trigger: ble.readyCount)
@@ -87,6 +95,19 @@ struct ContentView: View {
                 LabelSheetView(recorder: ble.recorder)
             }
         }
+    }
+}
+
+
+struct GroupHeader: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

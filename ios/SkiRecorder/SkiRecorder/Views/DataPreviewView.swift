@@ -43,8 +43,9 @@ struct DataPreviewView: View {
         right = rightURL.flatMap { RecordingFile.load($0) }
 
         run = [leftURL, rightURL].compactMap { $0 }
-                                 .compactMap(SessionStore.runNumber)
+                                 .compactMap { SessionStore.runNumber(of: $0) }
                                  .max()
+                                 
         label = run.flatMap { SessionStore.label(in: session, run: $0) }
     }
 }

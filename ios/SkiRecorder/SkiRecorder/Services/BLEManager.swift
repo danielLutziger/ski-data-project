@@ -15,6 +15,7 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
     private var peripheralsByID: [UUID: CBPeripheral] = [:] // we need this, otherwise preview is not working -> store by ID and then reference it later
     private(set) var links: [UUID: SensorLink] = [:] // connected, rx, tx
     
+    var readyCount: Int { links.values.filter(\.isReady).count }
     
     var isScanning = false
     private var scanStopItem: DispatchWorkItem?

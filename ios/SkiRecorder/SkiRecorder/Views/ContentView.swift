@@ -10,6 +10,8 @@ import SwiftUI
 struct ContentView: View {
     @Environment(BLEManager.self) var ble   // shared bluetooth manager
     @State private var showLabels = false
+    @State private var tapCount = 0
+    @State private var pressCount = 0
     
     var body: some View {
         
@@ -32,8 +34,14 @@ struct ContentView: View {
                                rowCount: link?.rowCount ?? 0,
                                lostPackets: link?.lostPackets ?? 0)
                         .contentShape(RoundedRectangle(cornerRadius: 12))
-                        .onTapGesture { ble.connect(sensor.id) }
-                        .onLongPressGesture { ble.disconnect(sensor.id) }
+                        .onTapGesture {
+                            tapCount += 1
+                            ble.connect(sensor.id)
+                        }
+                        .onLongPressGesture {
+                            pressCount += 1
+                            ble.disconnect(sensor.id)
+                        }
                 }
 
                 HStack(spacing: 12) {
@@ -47,6 +55,9 @@ struct ContentView: View {
             }
             .padding()
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
+        .sensoryFeedback(.impact(weight: .heavy), trigger: pressCount)
+        .sensoryFeedback(.success, trigger: ble.readyCount)
         .refreshable {
             ble.startScan()
             try? await Task.sleep(for: .seconds(1.5))

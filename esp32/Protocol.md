@@ -177,6 +177,21 @@ def decode_info(data: bytes):
  
 ---
  
+## 9. Storage in App
+
+File header (24 bytes, once):
+  magic        "SKIR"     4 bytes
+  file_version UInt8      1        = 1
+  info         11 bytes            INFO exactly as received
+  start_ms     UInt64     8        phone Unix time at Start (ms)
+
+Then one record per packet:
+  length       UInt16     2        packet length in bytes
+  phone_rx_ms  UInt64     8        phone Unix time on receipt (ms)
+  packet       …                   exactly as received (seq + rows)
+
+
+
 ## 9. Known limitations
  
 - **No authentication:** any device in range can connect and send commands. Mitigation if needed: BLE pairing/bonding.

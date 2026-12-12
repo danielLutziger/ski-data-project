@@ -9,11 +9,15 @@ import SwiftUI
 
 struct DataPreviewView: View {
     @State private var session: URL?
+    @State private var run: Int?
+    @State private var label: RunLabel?
     @State private var left: RecordingFile?
     @State private var right: RecordingFile?
 
     var body: some View {
         VStack(spacing: 0) {
+            RunSummary(run: run, label: label)
+            Divider()
             SensorFileSection(title: "SkiSensor-L", file: left)
             Divider()
             SensorFileSection(title: "SkiSensor-R", file: right)
@@ -28,11 +32,48 @@ struct DataPreviewView: View {
 
     private func load() {
         session = SessionStore.latestSession()
-        guard let session else { left = nil; right = nil; return }
-        left  = SessionStore.latestRun(in: session, side: "L").flatMap { RecordingFile.load($0) }
-        right = SessionStore.latestRun(in: session, side: "R").flatMap { RecordingFile.load($0) }
+        guard let session else {
+            run = nil; label = nil; left = nil; right = nil
+            return
+        }
+        let leftURL  = SessionStore.latestRun(in: session, side: "L")
+        let rightURL = SessionStore.latestRun(in: session, side: "R")
+
+        left  = leftURL.flatMap  { RecordingFile.load($0) }
+        right = rightURL.flatMap { RecordingFile.load($0) }
+
+        run = [leftURL, rightURL].compactMap { $0 }
+                                 .compactMap(SessionStore.runNumber)
+                                 .max()
+        label = run.flatMap { SessionStore.label(in: session, run: $0) }
     }
 }
+
+struct RunSummary: View {
+    let run: Int?
+    let label: RunLabel?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(run.map { "Run \($0)" } ?? "No run").font(.headline)
+
+            if let label {
+                Text("\(label.runType.title) · \(label.feeling)/10 · \(label.snow.title) · \(label.terrain.title) · conf. \(label.confidence.title.lowercased())")
+                    .font(.caption)
+                if !label.notes.isEmpty {
+                    Text("“\(label.notes)”").font(.caption).foregroundStyle(.secondary)
+                }
+            } else {
+                Text("No label for this run").font(.caption).foregroundStyle(.secondary)
+            }
+
+            Text("GPS: not recorded yet").font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+    }
+}
+
 
 struct SensorFileSection: View {
     let title: String
@@ -74,13 +115,6 @@ struct SensorFileSection: View {
                         }
                     }
                     .font(.caption2.monospacedDigit())
-                }
-
-                Section("GPS") {
-                    Text("No GPS data yet").foregroundStyle(.secondary)
-                }
-                Section("Labels") {
-                    Text("No labels for this session yet").foregroundStyle(.secondary)
                 }
             }
         }

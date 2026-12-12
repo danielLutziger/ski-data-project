@@ -49,8 +49,11 @@ struct ContentView: View {
                     HStack(spacing: 12) {
                         Button("Start run") { ble.startRun() }
                             .buttonStyle(.borderedProminent)
-                        Button("Stop run") { ble.stopRun() }
-                            .buttonStyle(.bordered)
+                        Button("Stop run") {
+                            ble.stopRun()
+                            showLabels = true
+                        }
+                        .buttonStyle(.bordered)
                     }
                     .disabled(!ble.isConnected)
                     .padding(.top, 8)
@@ -79,6 +82,9 @@ struct ContentView: View {
             .refreshable {
                 ble.startScan()
                 try? await Task.sleep(for: .seconds(1.5))
+            }
+            .sheet(isPresented: $showLabels) {
+                LabelSheetView(recorder: ble.recorder)
             }
         }
     }

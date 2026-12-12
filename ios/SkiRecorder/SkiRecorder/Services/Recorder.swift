@@ -13,6 +13,8 @@ final class Recorder {
     private(set) var sessionURL: URL?
     private(set) var runNumber = 0
     private var handles: [UUID: FileHandle] = [:]
+    
+    private(set) var lastLabel: RunLabel?
 
     static var sessionsRoot: URL {
         URL.documentsDirectory.appending(path: "sessions")
@@ -70,6 +72,26 @@ final class Recorder {
         d.appendLE(startMs)
         return d
     }
+    
+    // New label for the current run, pre-filled with the last answers (except notes)
+    func draftLabel() -> RunLabel {
+        var label = lastLabel ?? RunLabel(run: runNumber)
+        label.run = runNumber
+        label.notes = ""
+        label.labeledAt = .now
+        return label
+    }
+
+    func saveLabel(_ label: RunLabel) throws {
+        guard let sessionURL else { return }
+        let url = sessionURL.appending(path: String(format: "metadata/run_%03d.json", label.run))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(label).write(to: url, options: .atomic)
+        lastLabel = label
+    }
+    
 }
 
 extension Data {

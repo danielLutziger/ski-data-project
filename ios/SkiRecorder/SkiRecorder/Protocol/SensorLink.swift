@@ -19,6 +19,11 @@ final class SensorLink {
     var lostPackets = 0
     var infoBytes: Data?
 
+    var sync: CBCharacteristic?
+    var lastSyncMs: UInt64 = 0
+    var syncPingsLeft = 0
+    var syncCount = 0
+
     init(peripheral: CBPeripheral) { self.peripheral = peripheral }
 
     var isReady: Bool { rx != nil && tx != nil }

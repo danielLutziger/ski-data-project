@@ -53,7 +53,7 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         if let services = peripheral.services {
             for service: CBService in services {
                 debugPrint("\(currentDate) - peripheral is \(peripheral) and service is \(service)")
-                peripheral.discoverCharacteristics([SkiProtocol.rxUUID, SkiProtocol.txUUID, SkiProtocol.infoUUID], for: service)
+                peripheral.discoverCharacteristics([SkiProtocol.rxUUID, SkiProtocol.txUUID, SkiProtocol.infoUUID, SkiProtocol.syncUUID], for: service)
             }
         } else if let error = error {
             debugPrint("Error: \(currentDate) - error in didDiscoverServices: \(error.localizedDescription)")
@@ -74,35 +74,45 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
             }
             else if characteristic.uuid == SkiProtocol.infoUUID {
                peripheral.readValue(for: characteristic)
-           }
+           } else if characteristic.uuid == SkiProtocol.syncUUID {
+                link.sync = characteristic
+                peripheral.setNotifyValue(true, for: characteristic)
+            }
         }
     }
     
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard let link = links[peripheral.identifier],
-              let data = characteristic.value else { return }
-        
+            let data = characteristic.value else { return }
+
         switch characteristic.uuid {
-            case SkiProtocol.infoUUID:
-                link.info = SensorInfo(data: data)
-                link.infoBytes = data
-                if let info = link.info, info.formatVersion != SkiProtocol.formatVersion {
-                    print("⚠️ format mismatch:", info.formatVersion)
-                }
-
-            case SkiProtocol.txUUID:
-                guard let packet = RowDecoder.decodePacket(data) else { return }
-                if let last = link.lastSeq, packet.seq > last + 1 {
-                    link.lostPackets += Int(packet.seq - last - 1)
-                }
-                link.lastSeq = packet.seq
-                link.rowCount += packet.rows.count
-                link.lastRow = packet.rows.last
-                recorder.append(data, from: peripheral.identifier)
-
-            default:
-                break
+        case SkiProtocol.infoUUID:
+            link.info = SensorInfo(data: data)
+            link.infoBytes = data
+            if let info = link.info, info.formatVersion != SkiProtocol.formatVersion {
+                print("⚠️ format mismatch:", info.formatVersion)
             }
+
+        case SkiProtocol.txUUID:
+            recorder.append(data, type: .data, from: peripheral.identifier)   // raw first, always
+            if .nowMs - link.lastSyncMs > SkiProtocol.syncIntervalMs { startSyncBurst(link) }
+
+            guard let packet = RowDecoder.decodePacket(data) else { return }
+            if let last = link.lastSeq, packet.seq > last + 1 {
+                link.lostPackets += Int(packet.seq - last - 1)
+            }
+            link.lastSeq = packet.seq
+            link.rowCount += packet.rows.count
+            link.lastRow = packet.rows.last
+
+        case SkiProtocol.syncUUID:
+            recorder.append(data, type: .sync, from: peripheral.identifier)   // phone_rx_ms = t4
+            link.syncCount += 1
+            sendSyncPing(link)
+
+        default:
+            break
+        }
     }
     
     func connect(_ id: UUID){
@@ -149,15 +159,13 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
             link.lastSeq = nil
             link.lostPackets = 0
             link.rowCount = 0
+            link.lastSyncMs = 0
+            link.syncPingsLeft = 0
+            link.syncCount = 0
             send(SkiProtocol.cmdStart, to: link)
         }
     }
     
-    func stopRun() {
-        links.values.forEach { send(SkiProtocol.cmdStop, to: $0) }
-        recorder.stopRun()
-    }
-
     var isConnected: Bool { links.values.contains { $0.isReady } }
     
     func state(for id: UUID) -> LinkState {
@@ -186,5 +194,25 @@ final class BLEManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate
         scanStopItem?.cancel()
         centralManager.stopScan()
         isScanning = false
+    }
+ 
+    func startSyncBurst(_ link: SensorLink) {
+        link.syncPingsLeft = SkiProtocol.syncBurst
+        sendSyncPing(link)
+    }
+
+    private func sendSyncPing(_ link: SensorLink) {
+        guard link.syncPingsLeft > 0 else { return }
+        link.syncPingsLeft -= 1
+        link.lastSyncMs = .nowMs
+        send(SkiProtocol.cmdSync(phoneMs: .nowMs), to: link)
+    }
+
+    func stopRun() {
+        links.values.forEach { startSyncBurst($0) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            self.links.values.forEach { self.send(SkiProtocol.cmdStop, to: $0) }
+            self.recorder.stopRun()
+        }
     }
 }

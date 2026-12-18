@@ -16,6 +16,8 @@ final class Recorder {
     
     private(set) var lastLabel: RunLabel?
 
+    enum RecordType: UInt8 { case data = 1, sync = 2 }
+
     static var sessionsRoot: URL {
         URL.documentsDirectory.appending(path: "sessions")
     }
@@ -37,12 +39,13 @@ final class Recorder {
         }
     }
 
-    func append(_ packet: Data, from id: UUID) {
+    func append(_ payload: Data, type: RecordType, from id: UUID) {
         guard let handle = handles[id] else { return }
         var record = Data()
-        record.appendLE(UInt16(packet.count))
-        record.appendLE(UInt64(Date().timeIntervalSince1970 * 1000))
-        record.append(packet)
+        record.append(type.rawValue)
+        record.appendLE(UInt16(payload.count))
+        record.appendLE(UInt64.nowMs)
+        record.append(payload)
         handle.write(record)
     }
 
@@ -67,7 +70,7 @@ final class Recorder {
 
     private func header(info: Data?, startMs: UInt64) -> Data {
         var d = Data("SKIR".utf8)
-        d.append(1)                                              // file_version
+        d.append(2)                                              // file_version
         d.append(info ?? Data(count: SkiProtocol.infoSize))      // 11 bytes, zeros if unknown
         d.appendLE(startMs)
         return d

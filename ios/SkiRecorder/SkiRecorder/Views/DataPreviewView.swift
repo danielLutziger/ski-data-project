@@ -90,7 +90,7 @@ struct SensorFileSection: View {
                                    value: "v\(file.header.info?.formatVersion ?? 0) / \(file.header.info?.firmwareVersion ?? 0)")
                     LabeledContent("Started",
                                    value: file.header.startDate.formatted(date: .omitted, time: .standard))
-                    LabeledContent("Rows · lost", value: "\(file.rowCount) · \(file.lostPackets)")
+                    LabeledContent("Rows · lost · syncs", value: "\(file.rowCount) · \(file.lostPackets) · \(file.syncCount)")
                 } else {
                     Text("No recording for this sensor").foregroundStyle(.secondary)
                 }

@@ -12,10 +12,13 @@ enum SkiProtocol {
     static let rxUUID      = CBUUID(string: "c11e3002-28c5-4e60-af17-e3db1ceb992b")
     static let txUUID      = CBUUID(string: "c11e3003-28c5-4e60-af17-e3db1ceb992b")
     static let infoUUID    = CBUUID(string: "c11e3004-28c5-4e60-af17-e3db1ceb992b")
+    static let syncUUID    = CBUUID(string: "c11e3005-28c5-4e60-af17-e3db1ceb992b")
 
     static let namePrefix    = "SkiSensor"
     static let expectedSensors = 2
-    static let formatVersion = 2
+    static let formatVersion = 3
+    static let syncBurst = 5
+    static let syncIntervalMs: UInt64 = 30_000
     static let headerSize    = 4
     static let infoSize      = 11
 
@@ -28,4 +31,14 @@ enum SkiProtocol {
 
     static let cmdStart = Data("S".utf8)
     static let cmdStop  = Data("X".utf8)
+
+    static func cmdSync(phoneMs: UInt64) -> Data {
+        var d = Data("T".utf8)
+        d.appendLE(phoneMs)
+        return d
+    }
+}
+
+extension UInt64 {
+    static var nowMs: UInt64 { UInt64(Date().timeIntervalSince1970 * 1000) }
 }

@@ -20,6 +20,7 @@ struct RecordingFile {
     let packetCount: Int
     let rowCount: Int
     let lostPackets: Int
+    let syncCount: Int
     let lastRows: [SensorRow]
 
     /**
@@ -39,22 +40,39 @@ struct RecordingFile {
         var packets = 0, total = 0, lost = 0
         var lastSeq: UInt32?
 
-        while let length = r.read(UInt16.self),
-              let _ = r.read(UInt64.self),                    // phone_rx_ms (not needed here)
-              let packetData = r.readData(Int(length)) {
-            guard let packet = RowDecoder.decodePacket(packetData) else { continue }
-            packets += 1
-            total += packet.rows.count
-            if let last = lastSeq, packet.seq > last + 1 { lost += Int(packet.seq - last - 1) }
-            lastSeq = packet.seq
+        var syncs = 0
+        while r.remaining > 0 {
+            let type: UInt8
+            if version >= 2 {
+                guard let t = r.read(UInt8.self) else { break }
+                type = t
+            } else {
+                type = 1
+            }
+            guard let length = r.read(UInt16.self),
+                let _ = r.read(UInt64.self),
+                let payload = r.readData(Int(length)) else { break }
 
-            rows.append(contentsOf: packet.rows)
-            if rows.count > n { rows.removeFirst(rows.count - n) }
+            switch type {
+            case 1:
+                guard let packet = RowDecoder.decodePacket(payload) else { continue }
+                packets += 1
+                total += packet.rows.count
+                if let last = lastSeq, packet.seq > last + 1 { lost += Int(packet.seq - last - 1) }
+                lastSeq = packet.seq
+
+                rows.append(contentsOf: packet.rows)
+                if rows.count > n { rows.removeFirst(rows.count - n) }
+            case 2:
+                syncs += 1
+            default:
+                continue
+            }
         }
 
-        return RecordingFile(
-            url: url,
-            header: RecordingHeader(fileVersion: version, info: SensorInfo(data: infoBytes), startMs: startMs),
-            packetCount: packets, rowCount: total, lostPackets: lost, lastRows: rows)
+    return RecordingFile(
+        url: url,
+        header: RecordingHeader(fileVersion: version, info: SensorInfo(data: infoBytes), startMs: startMs),
+        packetCount: packets, rowCount: total, lostPackets: lost, syncCount: syncs, lastRows: rows)
     }
 }

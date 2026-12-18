@@ -16,6 +16,7 @@ enum RunType: String, Codable, CaseIterable, Identifiable {
         case .shortTurns: "Short turns"
         case .mixed: "Mixed"
         case .other: "Other"
+        case .skinning: "Uphill"
         }
     }
 }
@@ -34,6 +35,7 @@ enum Terrain: String, Codable, CaseIterable, Identifiable {
         case .groomed: "Groomed"
         case .offPiste: "Off-piste"
         case .moguls: "Moguls"
+        case .backcountry: "Backcountry"
         }
     }
 }

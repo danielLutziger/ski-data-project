@@ -18,6 +18,7 @@ enum RunType: String, Codable, CaseIterable, Identifiable {
         case .other: "Other"
         case .skinning: "Uphill"
         }
+        
     }
 }
 

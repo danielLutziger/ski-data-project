@@ -8,7 +8,7 @@
 import Foundation
 
 enum RunType: String, Codable, CaseIterable, Identifiable {
-    case carving, shortTurns = "short_turns", mixed, other
+    case carving, shortTurns = "short_turns", mixed, other, skinning
     var id: Self { self }
     var title: String {
         switch self {
@@ -28,7 +28,7 @@ enum Snow: String, Codable, CaseIterable, Identifiable {
 }
 
 enum Terrain: String, Codable, CaseIterable, Identifiable {
-    case groomed, offPiste = "off_piste", moguls
+    case groomed, offPiste = "off_piste", moguls, backcountry
     var id: Self { self }
     var title: String {
         switch self {

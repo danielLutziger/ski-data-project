@@ -3,7 +3,7 @@ import bluetooth
 import struct
 import machine
 
-from config import HZ, PACKET_HEADER, INFO_FORMAT, SIDE, FIRMWARE_VERSION, FORMAT_VERSION, NAME
+from config import HZ, PACKET_HEADER, INFO_FORMAT, SIDE, FIRMWARE_VERSION, FORMAT_VERSION, NAME, SYNC_REPLY
 from sensor import Sensor, ROW_SIZE
 from ble_peripheral import BLEPeripheral
 
@@ -15,15 +15,22 @@ class Session:
         self.active = False
         self.start = 0
         self.seq = 0
+        self.sync_request = None
 
     def handle_command(self, data):
         op = data[0:1]
         if op == b"S":
             self.start = time.ticks_ms()
-            self.active = True
             self.seq = 0
+            self.sync_request = None
+            self.active = True
         elif op == b"X":
             self.active = False
+        elif op == b"T" and self.active and len(data) >= 9:
+            t1 = struct.unpack_from("<Q", data, 1)[0]
+            t2 = time.ticks_diff(time.ticks_ms(), self.start)    # receive time
+            self.sync_request = (t1, t2)
+
 
 def device_info():
     return struct.pack(INFO_FORMAT, machine.unique_id()[:6], SIDE.encode(), FIRMWARE_VERSION, FORMAT_VERSION, HZ)
@@ -52,6 +59,11 @@ def main():
         if nxt is None:
             nxt = time.ticks_ms()
 
+        if session.sync_request:
+            t1, t2 = session.sync_request
+            session.sync_request = None
+            t3 = time.ticks_diff(time.ticks_ms(), session.start)         # send time
+            ble.send(struct.pack(SYNC_REPLY, t1, t2, t3), ble.sync_handle)
         
         try:
             row = sensor.read_row(time.ticks_diff(time.ticks_ms(), session.start))

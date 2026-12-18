@@ -7,8 +7,9 @@ SERVICE_UUID = bluetooth.UUID("c11e3001-28c5-4e60-af17-e3db1ceb992b")
 TX =          (bluetooth.UUID("c11e3003-28c5-4e60-af17-e3db1ceb992b"), bluetooth.FLAG_NOTIFY)
 RX =          (bluetooth.UUID("c11e3002-28c5-4e60-af17-e3db1ceb992b"), bluetooth.FLAG_WRITE | bluetooth.FLAG_WRITE_NO_RESPONSE)
 INFO =        (bluetooth.UUID("c11e3004-28c5-4e60-af17-e3db1ceb992b"), bluetooth.FLAG_READ)
+SYNC =        (bluetooth.UUID("c11e3005-28c5-4e60-af17-e3db1ceb992b"), bluetooth.FLAG_NOTIFY)
 
-SERVICE = (SERVICE_UUID, (TX, RX, INFO))
+SERVICE = (SERVICE_UUID, (TX, RX, INFO, SYNC))
 
 class BLEPeripheral:
     def __init__(self, ble, name="Sensor", on_rx=None, device_info=b""):
@@ -18,7 +19,7 @@ class BLEPeripheral:
         self.ble.active(True)
         self.ble.config(gap_name=self.name)
         self.ble.irq(self.irq)
-        ((self.tx_handle, self.rx_handle, self.info_handle),) = self.ble.gatts_register_services((SERVICE,))
+        ((self.tx_handle, self.rx_handle, self.info_handle, self.sync_handle),) = self.ble.gatts_register_services((SERVICE,))
         self.ble.gatts_set_buffer(self.rx_handle, 32) # increase buffer size for receiving data
         self.connection = None
         self.mtu = 23 # we have a size of 42 bytes that we send (<I19h)
@@ -36,14 +37,12 @@ class BLEPeripheral:
     def is_connected(self):
         return self.connection is not None
 
-    def send(self, data):
-        if not self.is_connected():
-            return False
-        if len(data) > self.max_payload():
-            #print("Payload too big")
+    def send(self, data, handle=None):
+        handle = self.tx_handle if handle is None else handle
+        if not self.is_connected() or len(data) > self.max_payload():
             return False
         try:
-            self.ble.gatts_notify(self.connection, self.tx_handle, data)
+            self.ble.gatts_notify(self.connection, handle, data)
             return True
         except OSError:
             return False

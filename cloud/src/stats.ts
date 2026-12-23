@@ -1,20 +1,19 @@
 // Consolidated numbers of one user for the dashboard: GET /stats
 //
-// Everything about skiing counts real runs only (view real_runs, migration 0002).
-// The data-quality numbers (samples, packets, lost) cover all recordings, tests included,
-// because they describe the pipeline, not the skiing.
+// Every number counts REAL runs only (view real_runs, migration 0002): runs labeled as
+// test are left out everywhere. test_runs is the only number about them.
 
 import type { Env } from "./index";
 
-// every statement starts from the user's runs; ?1 = user id
+// every statement starts from the user's real runs; ?1 = user id
 const MINE = `
   WITH my_runs   AS (SELECT r.* FROM runs r      JOIN sessions s ON s.id = r.session_id WHERE s.user_id = ?1),
        my_real   AS (SELECT r.* FROM real_runs r JOIN sessions s ON s.id = r.session_id WHERE s.user_id = ?1),
-       my_labels AS (SELECT l.* FROM labels l    JOIN my_runs r  ON r.id = l.run_id
+       my_labels AS (SELECT l.* FROM labels l    JOIN my_real r  ON r.id = l.run_id
                      WHERE l.start_s IS NULL AND l.is_test = 0),
-       my_stats  AS (SELECT st.* FROM session_statistics st JOIN my_runs r ON r.id = st.run_id),
-       run_dur   AS (SELECT run_id, MAX(duration_s) AS d FROM my_stats
-                     WHERE run_id IN (SELECT id FROM my_real) GROUP BY run_id)`;
+       my_stats  AS (SELECT st.* FROM session_statistics st JOIN my_real r ON r.id = st.run_id),
+       my_files  AS (SELECT f.* FROM recording_files f      JOIN my_real r ON r.id = f.run_id),
+       run_dur   AS (SELECT run_id, MAX(duration_s) AS d FROM my_stats GROUP BY run_id)`;
 
 export async function stats(env: Env, userId: number): Promise<Response> {
   const db = env.DB;
@@ -37,11 +36,9 @@ export async function stats(env: Env, userId: number): Promise<Response> {
         (SELECT COALESCE(SUM(rows), 0) FROM my_stats)                         AS samples,
         (SELECT COALESCE(SUM(packets), 0) FROM my_stats)                      AS packets,
         (SELECT COALESCE(SUM(lost_packets), 0) FROM my_stats)                 AS lost_packets,
-        (SELECT COUNT(DISTINCT sd.device_id) FROM session_devices sd
-           JOIN sessions s ON s.id = sd.session_id WHERE s.user_id = ?1)      AS devices,
-        (SELECT COUNT(*) FROM recording_files f
-           JOIN sessions s ON s.id = f.session_id
-           WHERE s.user_id = ?1 AND f.error IS NOT NULL)                      AS file_errors`),
+        (SELECT COUNT(DISTINCT device_id) FROM my_files
+           WHERE device_id IS NOT NULL)                                       AS devices,
+        (SELECT COUNT(*) FROM my_files WHERE error IS NOT NULL)               AS file_errors`),
     q(`SELECT run_type, COUNT(*) AS runs, ROUND(AVG(feeling), 1) AS avg_feeling
        FROM my_labels GROUP BY run_type ORDER BY runs DESC`),
     q(`SELECT snow, COUNT(*) AS runs FROM my_labels GROUP BY snow ORDER BY runs DESC`),

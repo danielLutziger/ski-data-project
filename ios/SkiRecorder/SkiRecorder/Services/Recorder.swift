@@ -14,6 +14,8 @@ final class Recorder {
     private(set) var runNumber = 0
     private var handles: [UUID: FileHandle] = [:]
     
+    private(set) var openURLs: Set<URL> = []
+    
     private(set) var lastLabel: RunLabel?
 
     enum RecordType: UInt8 { case data = 1, sync = 2 }
@@ -34,6 +36,7 @@ final class Recorder {
             let url = session.appending(path: "raw/\(name)")
 
             FileManager.default.createFile(atPath: url.path(), contents: header(info: link.infoBytes, startMs: startMs))
+            openURLs.insert(url)
             handles[id] = try? FileHandle(forWritingTo: url)
             handles[id]?.seekToEndOfFile()
         }
@@ -52,6 +55,7 @@ final class Recorder {
     func stopRun() {
         handles.values.forEach { try? $0.close() }
         handles = [:]
+        openURLs = []
     }
 
 

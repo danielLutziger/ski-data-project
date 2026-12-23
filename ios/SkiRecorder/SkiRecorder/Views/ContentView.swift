@@ -66,6 +66,19 @@ struct ContentView: View {
                     
                     VStack(spacing: 12) {
                         GroupHeader("Data")
+
+                        NavigationLink {
+                            VisualizeView()
+                        } label: {
+                            HStack {
+                                Image(systemName: "chart.xyaxis.line")
+                                Text("Visualize")
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                            }
+                            .card()
+                        }
+
                         NavigationLink {
                             DataPreviewView()
                         } label: {
@@ -77,14 +90,12 @@ struct ContentView: View {
                             }
                             .card()
                         }
-                        .buttonStyle(.plain)
                     }
+                    .buttonStyle(.plain)
 
                                         
                     VStack(spacing: 12) {
                         GroupHeader("Data")
-                        NavigationLink("Visualize") { VisualizeView() }
-                        }
                         .buttonStyle(.plain)
                     }
 

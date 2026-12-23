@@ -225,15 +225,15 @@ export async function ingest(env: Env, key: string): Promise<void> {
     if (label) {
       stmts.push(
         db.prepare(
-          `INSERT INTO labels (run_id, run_type, feeling, snow, terrain, confidence, notes, labeled_at, source_key)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+          `INSERT INTO labels (run_id, run_type, feeling, snow, terrain, confidence, notes, labeled_at, source_key, is_test)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
            ON CONFLICT(source_key) DO UPDATE SET
              run_type = excluded.run_type, feeling = excluded.feeling, snow = excluded.snow,
              terrain = excluded.terrain, confidence = excluded.confidence,
-             notes = excluded.notes, labeled_at = excluded.labeled_at`,
+             notes = excluded.notes, labeled_at = excluded.labeled_at, is_test = excluded.is_test`,
         ).bind(runId, str(label.runType), typeof label.feeling === "number" ? label.feeling : null,
                str(label.snow), str(label.terrain), str(label.confidence), str(label.notes),
-               str(label.labeledAt), key),
+               str(label.labeledAt), key, label.isTest === true ? 1 : 0),   // missing in old labels → real
       );
     }
   } else {

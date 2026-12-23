@@ -215,3 +215,6 @@ os
 xcuserdata/
 *.xcuserstate
 .DS_Store
+
+cloud/node_modules
+cloud/.wrangler

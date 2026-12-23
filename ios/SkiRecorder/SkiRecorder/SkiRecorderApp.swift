@@ -10,9 +10,10 @@ import SwiftUI
 @main
 struct SkiRecorderApp: App {
     @State private var ble = BLEManager()
+    @State private var cfc = CloudflareConnector()
     var body: some Scene {
         WindowGroup {
-            ContentView().environment(ble)
+            ContentView().environment(ble).environment(cfc)
         }
     }
 }

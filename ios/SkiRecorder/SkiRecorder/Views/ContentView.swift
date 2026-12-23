@@ -99,6 +99,8 @@ struct ContentView: View {
                         .buttonStyle(.plain)
                     }
 
+                    SyncSection()
+
                 }
                 .padding()
             }

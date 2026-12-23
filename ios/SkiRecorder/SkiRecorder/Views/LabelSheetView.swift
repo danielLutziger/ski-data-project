@@ -59,6 +59,13 @@ struct LabelSheetView: View {
                               text: $label.notes, axis: .vertical)
                         .lineLimit(2...6)
                 }
+                Section {
+                    Toggle("Test recording", isOn: Binding(
+                        get: { label.isTest ?? false },
+                        set: { label.isTest = $0 }))
+                } footer: {
+                    Text("Test runs are kept, but left out of the dashboard figures.")
+                }
             }
             .navigationTitle("Run \(label.run)")
             .navigationBarTitleDisplayMode(.inline)

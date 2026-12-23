@@ -4,7 +4,6 @@
 //
 //  Created by Daniel Lutziger on 18.12.2026.
 //
-
 import SwiftUI
 import Charts
 
@@ -32,27 +31,97 @@ struct VisualizeView: View {
 struct RunListView: View {
     let session: URL
     @State private var runs: [Int] = []
+    @State private var peeks: [Int: LabelPeek] = [:]
+    @State private var error: String?
 
-    /// reads only the run type from metadata/run_NNN.json, if there is a label
-    private struct LabelPeek: Decodable { let runType: String? }
+    /// reads only what the list shows from metadata/run_NNN.json
+    private struct LabelPeek: Decodable {
+        let runType: String?
+        let isTest: Bool?
+    }
 
     var body: some View {
         List(runs, id: \.self) { run in
+            let peek = peeks[run]
+            let isTest = peek?.isTest == true
+
             NavigationLink {
                 RunPlotView(session: session, run: run)
             } label: {
-                LabeledContent(String(format: "Run %03d", run), value: runType(run) ?? "")
+                HStack {
+                    Text(String(format: "Run %03d", run))
+                    if isTest {
+                        Text("Test")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(.orange.opacity(0.2), in: Capsule())
+                            .foregroundStyle(.orange)
+                    }
+                    Spacer()
+                    Text(peek?.runType?.capitalized ?? "").foregroundStyle(.secondary)
+                }
+            }
+            // swipe left: mark old runs as test / real; the next sync uploads the changed label
+            .swipeActions {
+                Button(isTest ? "Real" : "Test") { setTest(run, !isTest) }
+                    .tint(isTest ? .green : .orange)
             }
         }
         .navigationTitle(session.lastPathComponent)
-        .task { runs = RunLoader.runs(in: session) }
+        .task { reload() }
+        .alert("Couldn't change the label", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK") { error = nil }
+        } message: {
+            Text(error ?? "")
+        }
     }
 
-    private func runType(_ run: Int) -> String? {
-        let url = session.appending(path: String(format: "metadata/run_%03d.json", run))
-        guard let data = try? Data(contentsOf: url),
-              let peek = try? JSONDecoder().decode(LabelPeek.self, from: data) else { return nil }
-        return peek.runType?.capitalized
+    private func labelURL(_ run: Int) -> URL {
+        session.appending(path: String(format: "metadata/run_%03d.json", run))
+    }
+
+    private func reload() {
+        runs = RunLoader.runs(in: session)
+        var found: [Int: LabelPeek] = [:]
+        for run in runs {
+            if let data = try? Data(contentsOf: labelURL(run)),
+               let peek = try? JSONDecoder().decode(LabelPeek.self, from: data) {
+                found[run] = peek
+            }
+        }
+        peeks = found
+    }
+
+    /// Rewrites metadata/run_NNN.json with the new flag (same format as Recorder.saveLabel).
+    private func setTest(_ run: Int, _ isTest: Bool) {
+        let url = labelURL(run)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+
+        var label: RunLabel
+        if FileManager.default.fileExists(atPath: url.path()) {
+            // never replace an existing label we can't read: that would erase its answers
+            guard let data = try? Data(contentsOf: url),
+                  let existing = try? decoder.decode(RunLabel.self, from: data) else {
+                error = "The label of this run couldn't be read, so it was left unchanged."
+                return
+            }
+            label = existing
+        } else {
+            label = RunLabel(run: run)       // unlabeled run: create a label that only carries the flag
+        }
+        label.isTest = isTest
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try encoder.encode(label).write(to: url, options: .atomic)
+        } catch {
+            self.error = error.localizedDescription
+        }
+        reload()
     }
 }
 

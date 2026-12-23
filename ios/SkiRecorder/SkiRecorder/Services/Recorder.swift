@@ -85,6 +85,7 @@ final class Recorder {
         var label = lastLabel ?? RunLabel(run: runNumber)
         label.run = runNumber
         label.notes = ""
+        label.isTest = nil
         label.labeledAt = .now
         return label
     }

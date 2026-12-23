@@ -56,4 +56,5 @@ struct RunLabel: Codable {
     var confidence: Confidence = .high
     var notes: String = ""
     var labeledAt: Date = .now
+    var isTest: Bool?
 }

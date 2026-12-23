@@ -1,8 +1,28 @@
 {
-  "name": "ski-sync",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-12-01",
-  "r2_buckets": [
-    { "binding": "BUCKET", "bucket_name": "ski-sensor-data" }
-  ]
+	"name": "ski-sync",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-01",
+	"r2_buckets": [
+		{
+			"binding": "BUCKET",
+			"bucket_name": "ski-sensor-data"
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "ski-data",
+			"database_id": "d75ec9ac-2d79-41fc-b7f5-5ee090b54ca3",
+			"migrations_dir": "migrations"
+		}
+	],
+
+	"vars": {
+		"STATS_PUBLIC": "false",
+		"STATS_ORIGIN": "https://daniellutziger.dev"
+	},
+
+	"triggers": {
+		"crons": ["*/10 * * * *"]
+	}
 }

@@ -9,6 +9,7 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(BLEManager.self) var ble   // shared bluetooth manager
+    @Environment(CloudflareConnector.self) var cfc   // shared cloudflare connector
     @State private var showLabels = false
     @State private var tapCount = 0
     @State private var pressCount = 0
@@ -85,6 +86,14 @@ struct ContentView: View {
                         GroupHeader("Data")
                         NavigationLink("Visualize") { VisualizeView() }
                         }
+                        .buttonStyle(.plain)
+                    }
+
+                    VStack(spacing: 12) {
+                        GroupHeader("Sync")
+                        RunButton(title: "Sync with Cloud", icon: "icloud.and.arrow.up") {
+                                cfc.sync()
+                        }.card()
                         .buttonStyle(.plain)
                     }
 

@@ -93,12 +93,6 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain)
 
-                                        
-                    VStack(spacing: 12) {
-                        GroupHeader("Data")
-                        .buttonStyle(.plain)
-                    }
-
                     SyncSection()
 
                 }

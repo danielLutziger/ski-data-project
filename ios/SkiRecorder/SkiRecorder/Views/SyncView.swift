@@ -104,8 +104,6 @@ struct CloudSettingsView: View {
                     }
                 } header: {
                     Text("Token")
-                } footer: {
-                    Text("Stored in the iPhone Keychain, never in the project files.")
                 }
 
                 Section {

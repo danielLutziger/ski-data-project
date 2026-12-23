@@ -3,7 +3,8 @@
 //   GET  /ping                       → "ok" (checks URL + token)
 //   GET  /list?prefix=sessions/      → { files: [{ key, size, uploaded }] }   (own files only)
 //   PUT  /o/sessions/<...>           → stores the body under users/<id>/sessions/<...>, then ingests it
-//   GET  /stats                      → consolidated numbers of the caller's user
+//   GET  /stats                      → consolidated numbers (docs/STATS_API.md); caller's own with a phone
+//                                      token, STATS_USER's when public or with the read-only STATS_TOKEN
 //   POST /reindex?cursor=            → admin: re-ingests R2 page by page
 //   POST /catchup                    → admin: one run of the cron job
 //
@@ -22,7 +23,8 @@ export interface Env {
   SYNC_TOKEN: string;
   STATS_PUBLIC?: string;   // "true" = /stats of STATS_USER readable without token (aggregates only)
   STATS_ORIGIN?: string;   // CORS origin of the dashboard, e.g. "https://daniellutziger.dev"
-  STATS_USER?: string;     // whose numbers the public /stats shows, default "1"
+  STATS_USER?: string;     // whose numbers the dashboard gets, default "1"
+  STATS_TOKEN?: string;    // secret, read-only: allows GET /stats and nothing else (for a server-side fetch)
 }
 
 interface Caller {
@@ -34,10 +36,15 @@ export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
 
-    // dashboard: optionally public, with CORS for the website
-    if (url.pathname === "/stats" && env.STATS_PUBLIC === "true") {
-      if (req.method === "OPTIONS") return cors(env, new Response(null, { status: 204 }));
-      if (req.method === "GET") return cors(env, await stats(env, Number(env.STATS_USER ?? "1")));
+    // dashboard: public (browser fetch, CORS) or with the read-only STATS_TOKEN (server fetch)
+    if (url.pathname === "/stats") {
+      const dashboardUser = Number(env.STATS_USER ?? "1");
+      const bearer = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/, "").trim();
+      const readOnly = !!env.STATS_TOKEN && bearer === env.STATS_TOKEN.trim();
+      if (env.STATS_PUBLIC === "true" || readOnly) {
+        if (req.method === "OPTIONS") return cors(env, new Response(null, { status: 204 }));
+        if (req.method === "GET") return cors(env, cacheFor(60, await stats(env, dashboardUser)));
+      }
     }
 
     const caller = await authenticate(req, env, ctx);
@@ -151,5 +158,14 @@ function cors(env: Env, res: Response): Response {
   const r = new Response(res.body, res);
   r.headers.set("Access-Control-Allow-Origin", env.STATS_ORIGIN ?? "*");
   r.headers.set("Access-Control-Allow-Methods", "GET, OPTIONS");
+  r.headers.set("Access-Control-Allow-Headers", "Authorization");
+  r.headers.set("Vary", "Origin");
+  return r;
+}
+
+/** lets browsers and the dashboard's own cache reuse the answer for a while */
+function cacheFor(seconds: number, res: Response): Response {
+  const r = new Response(res.body, res);
+  r.headers.set("Cache-Control", `public, max-age=${seconds}`);
   return r;
 }

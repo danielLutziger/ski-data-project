@@ -47,7 +47,8 @@ export async function stats(env: Env, userId: number): Promise<Response> {
     q(`SELECT snow, COUNT(*) AS runs FROM my_labels GROUP BY snow ORDER BY runs DESC`),
     q(`SELECT terrain, COUNT(*) AS runs FROM my_labels GROUP BY terrain ORDER BY runs DESC`),
     q(`
-      SELECT s.id, s.started_at,
+      SELECT substr(s.id, instr(s.id, '/') + 1) AS id,          -- "2026-12-19_10-30", without the user prefix
+             s.started_at,
              COUNT(r.id)                     AS runs,
              COALESCE(SUM(rd.d), 0)          AS recorded_s,
              COALESCE(SUM(g.distance_m), 0)  AS distance_m
@@ -61,7 +62,6 @@ export async function stats(env: Env, userId: number): Promise<Response> {
   ]);
 
   return Response.json({
-    userId,
     totals: totals.results[0],
     byRunType: byRunType.results,
     bySnow: bySnow.results,
